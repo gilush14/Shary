@@ -226,8 +226,141 @@
         if (typeof e.data === "string") {
           const msg = JSON.parse(e.data);
           if (msg.type === "text") {
-            addLog(`💬 <strong>התקבל:</strong> ${escapeHtml(msg.value)}`); } else if (msg.type === "file-meta") { incomingMeta = msg; incomingBuffers = []; receivedBytes = 0; $("progressWrap").style.display = "block"; $("progLabel").textContent = `מקבל: ${msg.name}...`;
+            addLog(`💬 <strong>התקבל:</strong> ${escapeHtml(msg.value)}`);
+          } else if (msg.type === "file-meta") {
+            incomingMeta = msg;
+            incomingBuffers = [];
+            receivedBytes = 0;
+            $("progressWrap").style.display = "block";
+            $("progLabel").textContent = `מקבל: ${msg.name}...`;
           } else if (msg.type === "file-end") {
             const blob = new Blob(incomingBuffers, { type: incomingMeta.mime });
             const url = URL.createObjectURL(blob);
-            addLog(`📥 <strong>${escapeHtml(incomingMeta.name)}</strong> (${formatBytes(incomingMeta.size)}) — <a href="${url}" download="${escapeHtml
+            addLog(`📥 <strong>${escapeHtml(incomingMeta.name)}</strong> (${formatBytes(incomingMeta.size)}) — <a href="${url}" download="${escapeHtml(incomingMeta.name)}">הורד</a>`);
+            $("progLabel").textContent = "ההעברה הושלמה!";
+            $("bar").style.width = "100%";
+            incomingMeta = null;
+          }
+        } else if (incomingMeta) {
+          incomingBuffers.push(e.data);
+          receivedBytes += e.data.byteLength;
+          const pct = Math.min(100, Math.round((receivedBytes / incomingMeta.size) * 100));
+          $("bar").style.width = pct + "%";
+        }
+      };
+    }
+
+    function createPeer(roomId, isCaller) {
+      roomRef = ref(db, "rooms/" + roomId);
+      pc = new RTCPeerConnection(iceServers);
+
+      const localCandidatesRef = ref(db, `rooms/${roomId}/${isCaller ? "callerCandidates" : "calleeCandidates"}`);
+      const remoteCandidatesRef = ref(db, `rooms/${roomId}/${isCaller ? "calleeCandidates" : "callerCandidates"}`);
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) push(localCandidatesRef, e.candidate.toJSON());
+      };
+
+      onChildAdded(remoteCandidatesRef, (snap) => {
+        const cand = snap.val();
+        if (cand && pc.remoteDescription) {
+          pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
+      });
+
+      return pc;
+    }
+
+    // יצירת חדר (מכשיר א')
+    $("createBtn").onclick = async () => {
+      const roomId = $("roomInput").value.trim();
+      if (!roomId) return;
+      $("createBtn").disabled = $("joinBtn").disabled = true;
+      setStatus("ממתין למכשיר השני...", "wait");
+
+      const peer = createPeer(roomId, true);
+      await remove(roomRef); // ניקוי חדר קודם
+      onDisconnect(roomRef).remove(); // מחיקה אוטומטית ביציאה מהדף
+
+      const ch = peer.createDataChannel("transfer");
+      setupChannel(ch);
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await set(ref(db, `rooms/${roomId}/offer`), { type: offer.type, sdp: offer.sdp });
+
+      onValue(ref(db, `rooms/${roomId}/answer`), async (snap) => {
+        const ans = snap.val();
+        if (ans && !peer.currentRemoteDescription) {
+          await peer.setRemoteDescription(new RTCSessionDescription(ans));
+        }
+      });
+    };
+
+    // הצטרפות לחדר (מכשיר ב')
+    async function joinRoom(roomId) {
+      if (!roomId) return;
+      $("roomInput").value = roomId;
+      $("createBtn").disabled = $("joinBtn").disabled = true;
+      setStatus("מתחבר...", "wait");
+
+      const peer = createPeer(roomId, false);
+      peer.ondatachannel = (e) => setupChannel(e.channel);
+
+      const offerSnap = await get(ref(db, `rooms/${roomId}/offer`));
+      if (!offerSnap.exists()) {
+        setStatus("החדר לא נמצא. לחץ 'יצירת חדר' במכשיר השני.", "err");
+        $("createBtn").disabled = $("joinBtn").disabled = false;
+        return;
+      }
+
+      await peer.setRemoteDescription(new RTCSessionDescription(offerSnap.val()));
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await set(ref(db, `rooms/${roomId}/answer`), { type: answer.type, sdp: answer.sdp });
+    }
+
+    $("joinBtn").onclick = () => joinRoom($("roomInput").value.trim());
+
+    // שליחת טקסט
+    $("sendTextBtn").onclick = () => {
+      const text = $("textInput").value.trim();
+      if (!text || !dataChannel || dataChannel.readyState !== "open") return;
+      dataChannel.send(JSON.stringify({ type: "text", value: text }));
+      addLog(`📤 <strong>נשלח:</strong> ${escapeHtml(text)}`);
+      $("textInput").value = "";
+    };
+
+    // שליחת קבצים
+    $("fileInput").onchange = async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length || !dataChannel || dataChannel.readyState !== "open") return;
+
+      for (const file of files) {
+        dataChannel.send(JSON.stringify({
+          type: "file-meta", name: file.name, size: file.size, mime: file.type
+        }));
+
+        $("progressWrap").style.display = "block";
+        $("progLabel").textContent = `שולח: ${file.name}...`;
+
+        const buffer = await file.arrayBuffer();
+        let offset = 0;
+        while (offset < buffer.byteLength) {
+          const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+          while (dataChannel.bufferedAmount > 4 * 1024 * 1024) {
+            await new Promise(r => setTimeout(r, 20));
+          }
+          dataChannel.send(chunk);
+          offset += chunk.byteLength;
+          $("bar").style.width = Math.round((offset / buffer.byteLength) * 100) + "%";
+        }
+        dataChannel.send(JSON.stringify({ type: "file-end" }));
+        addLog(`📤 <strong>נשלח:</strong> ${escapeHtml(file.name)} (${formatBytes(file.size)})`);
+      }
+      $("progLabel").textContent = "הכל נשלח בהצלחה!";
+      e.target.value = "";
+    };
+  </script>
+</body>
+</html>
