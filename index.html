@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Shary - העברה ישירה</title>
+
+  <!-- הגדרות לקיצור דרך על מסך הבית -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Shary" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- אייקון SVG מוטמע -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230f172a'/><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%2338bdf8'/><stop offset='100%25' stop-color='%230284c7'/></linearGradient></defs><rect x='8' y='8' width='84' height='84' rx='18' fill='url(%23g)'/><path d='M54 24L32 54h16l-2 22 22-30H52z' fill='%230f172a'/></svg>" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230f172a'/><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%2338bdf8'/><stop offset='100%25' stop-color='%230284c7'/></linearGradient></defs><rect x='8' y='8' width='84' height='84' rx='20' fill='url(%23g)'/><path d='M54 24L32 54h16l-2 22 22-30H52z' fill='%230f172a'/></svg>" />
+
   <style>
     :root {
       --bg: #0f172a;
@@ -39,14 +50,16 @@
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
     input[type="text"], textarea {
       width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155;
-      background: #0f172a; color: var(--text); font-size: 1rem; margin-bottom: 12px;
+      background: #0f172a; color: var(--text); font-size: 1rem; margin-bottom: 10px;
     }
+    textarea { resize: vertical; min-height: 68px; font-family: inherit; }
     .row { display: flex; gap: 10px; }
-    button {
-      flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 1rem;
+    button, .btn-label {
+      flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 0.95rem;
       font-weight: 600; cursor: pointer; background: var(--accent); color: #082f49;
+      text-align: center; display: inline-block; margin-bottom: 0;
     }
-    button.secondary { background: #334155; color: var(--text); }
+    button.secondary, .btn-label.secondary { background: #334155; color: var(--text); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .rooms-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
     .room-item {
@@ -58,18 +71,27 @@
     .room-join-btn {
       flex: 0 0 auto; padding: 6px 14px; font-size: 0.85rem; border-radius: 8px;
     }
-    .drop {
-      border: 2px dashed #475569; border-radius: 12px; padding: 18px;
-      text-align: center; cursor: pointer; margin-bottom: 12px;
+    .picker-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
     }
+    .picker-btn {
+      background: #0f172a; border: 2px dashed #475569; border-radius: 12px;
+      padding: 14px 10px; text-align: center; cursor: pointer; color: var(--text);
+      font-size: 0.9rem; font-weight: 600; margin: 0;
+    }
+    .picker-btn span { display: block; font-size: 1.5rem; margin-bottom: 4px; }
     .progress { height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 8px; display: none; }
     .bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s; }
-    .log { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .log { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
     .item {
       background: #0f172a; padding: 10px 12px; border-radius: 10px;
       font-size: 0.9rem; word-break: break-word;
     }
     .item a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .copy-btn {
+      background: #334155; color: var(--text); padding: 4px 10px; font-size: 0.78rem;
+      border-radius: 6px; margin-top: 6px; flex: 0 0 auto;
+    }
     .hidden { display: none; }
   </style>
 </head>
@@ -98,14 +120,24 @@
     </div>
 
     <div id="transferCard" class="card hidden">
-      <label class="drop" for="fileInput">
-        📁 לחץ כאן לבחירת תמונה, סרטון או קובץ
-        <input id="fileInput" type="file" multiple class="hidden" />
-      </label>
+      <label>שליחת תמונות, סרטונים או קבצים:</label>
+      <div class="picker-grid">
+        <label class="picker-btn" for="mediaInput">
+          <span>🖼️</span>
+          תמונות / Google Photos
+          <input id="mediaInput" type="file" accept="image/*,video/*" multiple class="hidden" />
+        </label>
+        <label class="picker-btn" for="fileInput">
+          <span>📁</span>
+          כל קובץ / מסמך
+          <input id="fileInput" type="file" multiple class="hidden" />
+        </label>
+      </div>
 
-      <div class="row" style="margin-bottom: 10px;">
-        <input id="textInput" type="text" placeholder="או הדבק טקסט / לינק לשליחה..." style="margin:0;" />
-        <button id="sendTextBtn" style="flex:0 0 80px;">שלח</button>
+      <label for="textInput">שליחת טקסט או לינק:</label>
+      <textarea id="textInput" placeholder="הדבק או כתוב כאן טקסט / לינק לשליחה..."></textarea>
+      <div class="row">
+        <button id="sendTextBtn">שלח טקסט 💬</button>
       </div>
 
       <div id="progressWrap" class="progress"><div id="bar" class="bar"></div></div>
@@ -158,7 +190,7 @@
       $("dot").className = "dot " + state;
     };
 
-    const addLog = (html) => {
+    const addLog = (html, copyText = null) => {
       const log = $("log");
       if (log.children.length === 1 && log.children[0].textContent.includes("אין עדיין")) {
         log.innerHTML = "";
@@ -166,6 +198,21 @@
       const div = document.createElement("div");
       div.className = "item";
       div.innerHTML = html;
+
+      if (copyText !== null) {
+        const br = document.createElement("br");
+        const btn = document.createElement("button");
+        btn.className = "copy-btn";
+        btn.textContent = "העתק טקסט";
+        btn.onclick = () => {
+          navigator.clipboard?.writeText(copyText).then(() => {
+            btn.textContent = "הועתק! ✅";
+            setTimeout(() => btn.textContent = "העתק טקסט", 1500);
+          });
+        };
+        div.appendChild(br);
+        div.appendChild(btn);
+      }
       log.prepend(div);
     };
 
@@ -187,7 +234,6 @@
 
       if (rooms) {
         for (const [id, data] of Object.entries(rooms)) {
-          // מציג רק חדרים שיש להם offer ומחכים עדיין למכשיר שני (ללא answer)
           if (data && data.offer && !data.answer) {
             count++;
             const row = document.createElement("div");
@@ -226,7 +272,7 @@
         if (typeof e.data === "string") {
           const msg = JSON.parse(e.data);
           if (msg.type === "text") {
-            addLog(`💬 <strong>התקבל:</strong> ${escapeHtml(msg.value)}`);
+            addLog(`💬 <strong>התקבל:</strong> ${escapeHtml(msg.value).replace(/\n/g, "<br>")}`, msg.value);
           } else if (msg.type === "file-meta") {
             incomingMeta = msg;
             incomingBuffers = [];
@@ -279,8 +325,8 @@
       setStatus("ממתין למכשיר השני...", "wait");
 
       const peer = createPeer(roomId, true);
-      await remove(roomRef); // ניקוי חדר קודם
-      onDisconnect(roomRef).remove(); // מחיקה אוטומטית ביציאה מהדף
+      await remove(roomRef);
+      onDisconnect(roomRef).remove();
 
       const ch = peer.createDataChannel("transfer");
       setupChannel(ch);
@@ -327,12 +373,12 @@
       const text = $("textInput").value.trim();
       if (!text || !dataChannel || dataChannel.readyState !== "open") return;
       dataChannel.send(JSON.stringify({ type: "text", value: text }));
-      addLog(`📤 <strong>נשלח:</strong> ${escapeHtml(text)}`);
+      addLog(`📤 <strong>נשלח:</strong> ${escapeHtml(text).replace(/\n/g, "<br>")}`, text);
       $("textInput").value = "";
     };
 
-    // שליחת קבצים
-    $("fileInput").onchange = async (e) => {
+    // שליחת קבצים ותמונות (משותף לשני הכפתורים)
+    async function handleFiles(e) {
       const files = Array.from(e.target.files);
       if (!files.length || !dataChannel || dataChannel.readyState !== "open") return;
 
@@ -344,23 +390,26 @@
         $("progressWrap").style.display = "block";
         $("progLabel").textContent = `שולח: ${file.name}...`;
 
-        const buffer = await file.arrayBuffer();
         let offset = 0;
-        while (offset < buffer.byteLength) {
-          const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+        while (offset < file.size) {
+          const slice = file.slice(offset, offset + CHUNK_SIZE);
+          const chunk = await slice.arrayBuffer();
           while (dataChannel.bufferedAmount > 4 * 1024 * 1024) {
             await new Promise(r => setTimeout(r, 20));
           }
           dataChannel.send(chunk);
           offset += chunk.byteLength;
-          $("bar").style.width = Math.round((offset / buffer.byteLength) * 100) + "%";
+          $("bar").style.width = Math.round((offset / file.size) * 100) + "%";
         }
         dataChannel.send(JSON.stringify({ type: "file-end" }));
         addLog(`📤 <strong>נשלח:</strong> ${escapeHtml(file.name)} (${formatBytes(file.size)})`);
       }
       $("progLabel").textContent = "הכל נשלח בהצלחה!";
       e.target.value = "";
-    };
+    }
+
+    $("mediaInput").onchange = handleFiles;
+    $("fileInput").onchange = handleFiles;
   </script>
 </body>
 </html>
