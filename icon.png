@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<body style="background:#0f172a;color:#fff;font-family:sans-serif;text-align:center;padding:40px;">
+  <canvas id="c" width="512" height="512" style="border-radius:100px;box-shadow:0 12px 30px rgba(0,0,0,0.4);"></canvas><br><br>
+  <button onclick="dl()" style="padding:14px 28px;font-size:18px;border:none;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:bold;cursor:pointer;">הורד icon.png</button>
+  <script>
+    const c = document.getElementById('c');
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 512, 512);
+    g.addColorStop(0, '#0ea5e9');
+    g.addColorStop(1, '#2563eb');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(286, 96);
+    ctx.lineTo(148, 286);
+    ctx.lineTo(256, 286);
+    ctx.lineTo(226, 416);
+    ctx.lineTo(364, 226);
+    ctx.lineTo(256, 226);
+    ctx.closePath();
+    ctx.fill();
+
+    function dl() {
+      const a = document.createElement('a');
+      a.download = 'icon.png';
+      a.href = c.toDataURL('image/png');
+      a.click();
+    }
+  </script>
+</body>
+</html>
